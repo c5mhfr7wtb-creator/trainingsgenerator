@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hyrox Krachttraining – Without Limits</title>
+  <meta name="description" content="Genereer jouw persoonlijke Hyrox krachttraining voor thuis." />
+  <meta name="theme-color" content="#e02020" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon.png" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #f5f5f5; }
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: #f0f0f0; }
+    ::-webkit-scrollbar-thumb { background: #e02020; border-radius: 2px; }
+    .card-hover { transition: all 0.18s ease; cursor: pointer; }
+    .card-hover:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,0,0,0.10) !important; }
+    .focus-card.selected { border-color: #e02020 !important; background: #fff !important; box-shadow: 0 0 0 2px #e02020 !important; }
+    .intensity-btn { transition: all 0.15s; cursor: pointer; }
+    .intensity-btn:hover { opacity: 0.85; }
+    .exercise-row { border-bottom: 1px solid #ebebeb; transition: background 0.12s; }
+    .exercise-row:hover { background: #fafafa; }
+    .exercise-row.done { opacity: 0.35; }
+    .generate-btn { transition: all 0.2s; }
+    .generate-btn:hover:not(:disabled) { background: #c01818 !important; transform: scale(1.01); }
+    .generate-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+    @keyframes slideIn { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+    .slide-in { animation: slideIn 0.35s ease forwards; }
+    .tag { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 10px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState } = React;
+
+    const EXERCISE_DB = [
+      { id: 1,  name: "Back Squat",                    category: "Kracht – Onderlichaam",    pattern: "squat",          hyroxRelevance: "Sled push/pull kracht, algemene beenkracht",              sets: "4", reps: "6–8",        rest: "120s", cue: "Behoud rechte rug, knieën over tenen" },
+      { id: 2,  name: "Front Squat",                   category: "Kracht – Onderlichaam",    pattern: "squat",          hyroxRelevance: "Core stabiliteit, wall ball voorbereiding",               sets: "3", reps: "8–10",       rest: "90s",  cue: "Ellebogen hoog, borst rechtop" },
+      { id: 3,  name: "Goblet Squat",                  category: "Kracht – Onderlichaam",    pattern: "squat",          hyroxRelevance: "Wall ball squat patroon",                                  sets: "3", reps: "12–15",      rest: "60s",  cue: "Kettlebell tegen borst, diep door de knieën" },
+      { id: 4,  name: "Bulgarian Split Squat",         category: "Kracht – Onderlichaam",    pattern: "lunge",          hyroxRelevance: "Unilaterale kracht voor lopen en lunges",                 sets: "3", reps: "10 per been", rest: "90s",  cue: "Achterste been op bankje, romp rechtop" },
+      { id: 5,  name: "Box Jump",                      category: "Power – Onderlichaam",     pattern: "jump",           hyroxRelevance: "Explosiviteit, sled push aanzet",                         sets: "4", reps: "6",           rest: "90s",  cue: "Zacht landen op plyobox, volledig strekken" },
+      { id: 6,  name: "Step-Up met Kettlebell",        category: "Kracht – Onderlichaam",    pattern: "lunge",          hyroxRelevance: "Functionele beenkracht voor lopen",                       sets: "3", reps: "10 per been", rest: "60s",  cue: "Duw via hiel omhoog, stuur knie niet naar binnen" },
+      { id: 7,  name: "Deadlift",                      category: "Kracht – Achterkant",      pattern: "hinge",          hyroxRelevance: "Hamstrings & glutes voor sled en rowing",                 sets: "4", reps: "5–6",        rest: "150s", cue: "Schouderbladen samen, stang dicht langs het lichaam" },
+      { id: 8,  name: "Romanian Deadlift",             category: "Kracht – Achterkant",      pattern: "hinge",          hyroxRelevance: "Hamstring kracht, hardloopeconomie",                      sets: "3", reps: "10–12",      rest: "90s",  cue: "Stang langs benen, lichte kniebuiging bewaren" },
+      { id: 9,  name: "Kettlebell Swing",              category: "Power – Achterkant",       pattern: "hinge",          hyroxRelevance: "Hip power, ski erg & rowing explosiviteit",               sets: "4", reps: "15",          rest: "60s",  cue: "Heupen zijn de motor, armen zijn passief" },
+      { id: 10, name: "Hip Thrust met Barbell",        category: "Kracht – Achterkant",      pattern: "hinge",          hyroxRelevance: "Glute kracht voor hardloopkracht en sled push",           sets: "3", reps: "12",          rest: "75s",  cue: "Rug op bank, barbell op heupen, volledig strekken boven" },
+      { id: 11, name: "Pull-up",                       category: "Kracht – Trekken",         pattern: "pull_vertical",  hyroxRelevance: "Lat kracht, ski erg trekkracht",                          sets: "4", reps: "6–8",        rest: "90s",  cue: "Volledig strekken onderin, schouderbladen activeren" },
+      { id: 12, name: "Chin-up",                       category: "Kracht – Trekken",         pattern: "pull_vertical",  hyroxRelevance: "Bicep en lat kracht voor ski erg",                        sets: "3", reps: "8–10",       rest: "90s",  cue: "Supineerde greep, borst naar de stang" },
+      { id: 13, name: "Barbell Bent-over Row",         category: "Kracht – Trekken",         pattern: "pull_horizontal",hyroxRelevance: "Rugkracht, ski erg trekbeweging",                         sets: "4", reps: "8–10",       rest: "90s",  cue: "45° romp hoek, trek naar navel" },
+      { id: 14, name: "Kettlebell Row",                category: "Kracht – Trekken",         pattern: "pull_horizontal",hyroxRelevance: "Unilaterale rugkracht",                                    sets: "3", reps: "10 per arm",  rest: "60s",  cue: "Elleboog langs het lichaam, geen rotatie" },
+      { id: 15, name: "Overhead Press",               category: "Kracht – Duwen",           pattern: "push_vertical",  hyroxRelevance: "Wall ball gooi, schouderstabiliteit",                     sets: "4", reps: "6–8",        rest: "90s",  cue: "Core aanspannen, stang recht omhoog" },
+      { id: 16, name: "Push Press",                   category: "Power – Duwen",            pattern: "push_vertical",  hyroxRelevance: "Explosieve wall ball kracht",                             sets: "3", reps: "6–8",        rest: "90s",  cue: "Kleine dip met de knieën, explodeer omhoog" },
+      { id: 17, name: "Kettlebell Push Press",        category: "Power – Duwen",            pattern: "push_vertical",  hyroxRelevance: "Wall ball patroon",                                       sets: "3", reps: "10 per arm",  rest: "75s",  cue: "Eén arm tegelijk, stabiele core" },
+      { id: 18, name: "Farmer's Carry",               category: "Functioneel – Core",       pattern: "carry",          hyroxRelevance: "Sled carry simulatie, grip en core",                      sets: "4", reps: "30m",         rest: "60s",  cue: "Schouders omlaag, rechtop lopen" },
+      { id: 20, name: "Anti-Rotation Press",          category: "Functioneel – Core",       pattern: "core",           hyroxRelevance: "Rotatiestabiliteit bij hardlopen",                        sets: "3", reps: "10 per kant",  rest: "60s",  cue: "Heupen stil, alleen armen bewegen" },
+      { id: 26, name: "Sandbag Lunge (10 kg)",        category: "Kracht – Onderlichaam",    pattern: "lunge",          hyroxRelevance: "Functionele beenkracht, sled push stride",                sets: "3", reps: "12 per been", rest: "75s",  cue: "Romp rechtop, knie raakt bijna de grond" },
+      { id: 27, name: "Sandbag Lunge (20 kg)",        category: "Kracht – Onderlichaam",    pattern: "lunge",          hyroxRelevance: "Geladen lunge voor hardloopkracht en stabiliteit",        sets: "4", reps: "10 per been", rest: "90s",  cue: "Schouders neutraal, core aanspannen, beheerste stap" },
+      { id: 28, name: "Sandbag Lunge (30 kg)",        category: "Kracht – Onderlichaam",    pattern: "lunge",          hyroxRelevance: "Zwaar belaste lunge voor max beenkracht",                 sets: "4", reps: "8 per been",  rest: "105s", cue: "Langzame excentrische fase omlaag, explosief omhoog" },
+      { id: 29, name: "Sandbag Walking Lunge",        category: "Functioneel – Onderlichaam",pattern: "carry",         hyroxRelevance: "Simuleert lunge station Hyrox direct",                    sets: "4", reps: "20m",         rest: "90s",  cue: "Sandbag op schouder of voor borst, ritmische stappen" },
+      { id: 21, name: "Wall Ball",                    category: "Hyrox – Specifiek",        pattern: "wallball",       hyroxRelevance: "Directe Hyrox station training",                          sets: "4", reps: "15",          rest: "60s",  cue: "Squat diep, explodeer en gooi via heupen" },
+      { id: 22, name: "Ski Erg Interval",             category: "Hyrox – Specifiek",        pattern: "ski",            hyroxRelevance: "Directe Hyrox station training",                          sets: "5", reps: "250m",        rest: "90s",  cue: "Armen en knieën tegelijk, lat activatie" },
+      { id: 23, name: "Sled Push Simulatie",          category: "Hyrox – Specifiek",        pattern: "carry",          hyroxRelevance: "Sled push kracht en stride",                              sets: "4", reps: "20m zwaar",   rest: "90s",  cue: "Voorwaarts geleund, kleine snelle passen" },
+      { id: 24, name: "Rower Power Interval",         category: "Hyrox – Specifiek",        pattern: "row",            hyroxRelevance: "Rowing station, totale body kracht-uithoudingsvermogen", sets: "5", reps: "200m",        rest: "75s",  cue: "Benen eerst, dan core, dan armen" },
+      { id: 25, name: "Box Jump Burpee",              category: "Power – Totaal",           pattern: "jump",           hyroxRelevance: "Burpee broad jump simulatie",                             sets: "4", reps: "8",           rest: "90s",  cue: "Explosief omhoog, gecontroleerde landing" },
+    ];
+
+    const FOCUS_OPTIONS = [
+      { key: "volledig",    label: "Volledig lichaam", icon: "⚡", desc: "Balans over alle spiergroepen" },
+      { key: "onderlichaam",label: "Onderlichaam",     icon: "🦵", desc: "Sled, squat, kracht voor hardlopen" },
+      { key: "bovenlichaam",label: "Bovenlichaam",     icon: "💪", desc: "Ski erg, rowing, wall ball" },
+      { key: "specifiek",   label: "Hyrox-specifiek",  icon: "🏆", desc: "Stationsgerichte training" },
+    ];
+
+    const INTENSITY_OPTIONS = [
+      { key: "herstel", label: "Herstel",    color: "#4ade80" },
+      { key: "normaal", label: "Normaal",    color: "#facc15" },
+      { key: "zwaar",   label: "Zwaar",      color: "#f97316" },
+      { key: "max",     label: "Max effort", color: "#ef4444" },
+    ];
+
+    function selectExercises(focus, intensity) {
+      const patterns = {
+        volledig:     ["squat", "hinge", "pull_vertical", "push_vertical", "carry", "wallball"],
+        onderlichaam: ["squat", "lunge", "hinge", "jump", "carry"],
+        bovenlichaam: ["pull_vertical", "pull_horizontal", "push_vertical", "core", "ski", "row"],
+        specifiek:    ["wallball", "ski", "row", "carry", "jump"],
+      };
+      const targetPatterns = patterns[focus];
+      const maxExercises = intensity === "herstel" ? 5 : intensity === "normaal" ? 6 : intensity === "zwaar" ? 7 : 8;
+      let selected = [];
+      const shuffled = [...EXERCISE_DB].sort(() => Math.random() - 0.5);
+      for (const pattern of targetPatterns) {
+        const match = shuffled.find(e => e.pattern === pattern && !selected.find(s => s.id === e.id));
+        if (match) selected.push(match);
+        if (selected.length >= maxExercises) break;
+      }
+      if (selected.length < maxExercises) {
+        for (const ex of shuffled) {
+          if (!selected.find(s => s.id === ex.id)) {
+            selected.push(ex);
+            if (selected.length >= maxExercises) break;
+          }
+        }
+      }
+      return selected.map(ex => {
+        let sets = parseInt(ex.sets);
+        if (intensity === "herstel") sets = Math.max(2, sets - 1);
+        if (intensity === "zwaar")   sets = sets + 1;
+        if (intensity === "max")     sets = sets + 2;
+        return { ...ex, sets: String(sets) };
+      });
+    }
+
+    function App() {
+      const [focus, setFocus] = useState(null);
+      const [intensity, setIntensity] = useState(null);
+      const [workout, setWorkout] = useState(null);
+      const [generating, setGenerating] = useState(false);
+      const [aiTip, setAiTip] = useState("");
+      const [loadingTip, setLoadingTip] = useState(false);
+      const [checked, setChecked] = useState({});
+
+      const generate = async () => {
+        if (!focus || !intensity) return;
+        setGenerating(true);
+        setWorkout(null);
+        setChecked({});
+        setAiTip("");
+        await new Promise(r => setTimeout(r, 600));
+        const exercises = selectExercises(focus, intensity);
+        setWorkout(exercises);
+        setGenerating(false);
+        fetchAiTip(exercises, focus, intensity);
+      };
+
+      const fetchAiTip = async (exercises, focus, intensity) => {
+        setLoadingTip(true);
+        try {
+          const names = exercises.map(e => e.name).join(", ");
+          const res = await fetch("https://api.anthropic.com/v1/messages", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              model: "claude-sonnet-4-20250514",
+              max_tokens: 1000,
+              system: "Je bent een Hyrox-coach. Geef altijd één specifieke, motiverende en praktische coachtip in het Nederlands (max 3 zinnen) voor de gegeven training. Focus op hoe deze sessie bijdraagt aan Hyrox-prestaties. Geen bullet points, gewoon vloeiende tekst.",
+              messages: [{ role: "user", content: `Focus: ${focus}, Intensiteit: ${intensity}. Oefeningen: ${names}. Geef één concrete coachtip.` }]
+            })
+          });
+          const data = await res.json();
+          const text = data.content?.find(b => b.type === "text")?.text || "";
+          setAiTip(text);
+        } catch {
+          setAiTip("Zorg dat je goed opwarmt en de techniek bewaakt, zeker bij vermoeidheid.");
+        }
+        setLoadingTip(false);
+      };
+
+      const toggleCheck = (id) => setChecked(prev => ({ ...prev, [id]: !prev[id] }));
+      const totalDuration = workout ? Math.round(workout.reduce((acc, ex) => {
+        return acc + parseInt(ex.sets) * 1.5 + (parseInt(ex.sets) * parseInt(ex.rest) / 60);
+      }, 0)) : 0;
+
+      return (
+        <div style={{ minHeight: "100vh", background: "#f5f5f5", color: "#1a1a1a", fontFamily: "'Montserrat', 'Helvetica Neue', Arial, sans-serif" }}>
+
+          {/* Header */}
+          <div style={{ background: "#fff", borderBottom: "3px solid #e02020" }}>
+            <div style={{ maxWidth: 720, margin: "0 auto", padding: "18px 20px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+              <div>
+                <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.2em", color: "#e02020", textTransform: "uppercase", marginBottom: 2 }}>Without Limits × Hyrox</div>
+                <div style={{ fontSize: 20, fontWeight: 900, letterSpacing: "-0.02em", color: "#1a1a1a", lineHeight: 1.1 }}>Krachttraining Generator</div>
+              </div>
+              <div style={{ textAlign: "right" }}>
+                <div style={{ fontSize: 10, fontWeight: 600, color: "#aaa", textTransform: "uppercase", letterSpacing: "0.08em" }}>Intermediate</div>
+                <div style={{ fontSize: 10, fontWeight: 600, color: "#aaa", textTransform: "uppercase", letterSpacing: "0.08em" }}>Home Gym · 60–75 min</div>
+              </div>
+            </div>
+          </div>
+
+          <div style={{ maxWidth: 720, margin: "0 auto", padding: "24px 16px" }}>
+
+            {/* Step 1 */}
+            <div style={{ marginBottom: 24 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.16em", color: "#e02020", marginBottom: 12, textTransform: "uppercase" }}>Stap 1 — Trainingsfocus</div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                {FOCUS_OPTIONS.map(f => (
+                  <div key={f.key} className={`card-hover focus-card ${focus === f.key ? "selected" : ""}`}
+                    onClick={() => setFocus(f.key)}
+                    style={{ border: "2px solid #e8e8e8", borderRadius: 10, padding: "14px 16px", cursor: "pointer", background: "#fff", boxShadow: "0 2px 8px rgba(0,0,0,0.05)" }}>
+                    <div style={{ fontSize: 20, marginBottom: 6 }}>{f.icon}</div>
+                    <div style={{ fontSize: 13, fontWeight: 700 }}>{f.label}</div>
+                    <div style={{ fontSize: 11, color: "#999", marginTop: 3, fontWeight: 500 }}>{f.desc}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Step 2 */}
+            <div style={{ marginBottom: 24 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.16em", color: "#e02020", marginBottom: 12, textTransform: "uppercase" }}>Stap 2 — Intensiteit van vandaag</div>
+              <div style={{ display: "flex", gap: 8 }}>
+                {INTENSITY_OPTIONS.map(opt => (
+                  <button key={opt.key} className={`intensity-btn ${intensity === opt.key ? "selected" : ""}`}
+                    onClick={() => setIntensity(opt.key)}
+                    style={{ flex: 1, padding: "12px 4px", border: `2px solid ${intensity === opt.key ? opt.color : "#e8e8e8"}`, borderRadius: 8, background: intensity === opt.key ? `${opt.color}15` : "#fff", color: intensity === opt.key ? opt.color : "#999", fontSize: 11, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", cursor: "pointer", fontFamily: "inherit" }}>
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Generate */}
+            <button className="generate-btn" onClick={generate} disabled={!focus || !intensity || generating}
+              style={{ width: "100%", padding: "16px", background: "#e02020", color: "#fff", border: "none", borderRadius: 10, fontFamily: "inherit", fontWeight: 800, fontSize: 14, letterSpacing: "0.12em", textTransform: "uppercase", cursor: "pointer", marginBottom: 24, boxShadow: "0 4px 16px rgba(224,32,32,0.25)" }}>
+              {generating ? "Genereren..." : "Genereer mijn training"}
+            </button>
+
+            {/* Workout */}
+            {workout && (
+              <div className="slide-in">
+                {/* Stats */}
+                <div style={{ display: "flex", marginBottom: 16, background: "#fff", borderRadius: 10, border: "1px solid #ebebeb", overflow: "hidden", boxShadow: "0 2px 8px rgba(0,0,0,0.05)" }}>
+                  {[
+                    { label: "Oefeningen", value: workout.length,                                             color: "#e02020" },
+                    { label: "Minuten",     value: `~${totalDuration}`,                                       color: "#e02020" },
+                    { label: "Voltooid",    value: `${Object.values(checked).filter(Boolean).length}/${workout.length}`, color: "#22c55e" },
+                  ].map((s, i) => (
+                    <div key={i} style={{ flex: 1, textAlign: "center", padding: "14px 8px", borderRight: i < 2 ? "1px solid #ebebeb" : "none" }}>
+                      <div style={{ fontSize: 24, fontWeight: 900, color: s.color, lineHeight: 1 }}>{s.value}</div>
+                      <div style={{ fontSize: 10, fontWeight: 600, color: "#bbb", textTransform: "uppercase", letterSpacing: "0.1em", marginTop: 4 }}>{s.label}</div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Coach tip */}
+                <div style={{ background: "#fff", border: "1px solid #ebebeb", borderLeft: "4px solid #e02020", borderRadius: 10, padding: "14px 16px", marginBottom: 16, boxShadow: "0 2px 8px rgba(0,0,0,0.04)" }}>
+                  <div style={{ fontSize: 10, fontWeight: 700, color: "#e02020", letterSpacing: "0.15em", textTransform: "uppercase", marginBottom: 8 }}>💬 Coach tip</div>
+                  {loadingTip
+                    ? <div style={{ fontSize: 12, color: "#ccc", animation: "pulse 1.5s infinite", fontWeight: 500 }}>Laden...</div>
+                    : <div style={{ fontSize: 13, color: "#555", lineHeight: 1.65, fontWeight: 500 }}>{aiTip}</div>}
+                </div>
+
+                {/* Exercise list */}
+                <div style={{ background: "#fff", border: "1px solid #ebebeb", borderRadius: 10, overflow: "hidden", boxShadow: "0 2px 8px rgba(0,0,0,0.05)" }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "32px 1fr 44px 60px 52px", gap: 6, padding: "10px 14px", background: "#f9f9f9", borderBottom: "1px solid #ebebeb", fontSize: 10, fontWeight: 700, color: "#bbb", letterSpacing: "0.1em", textTransform: "uppercase" }}>
+                    <div></div><div>Oefening</div>
+                    <div style={{ textAlign: "center" }}>Sets</div>
+                    <div style={{ textAlign: "center" }}>Reps</div>
+                    <div style={{ textAlign: "center" }}>Rust</div>
+                  </div>
+                  {workout.map((ex, i) => (
+                    <div key={ex.id} className={`exercise-row ${checked[ex.id] ? "done" : ""}`} style={{ padding: "12px 14px" }}>
+                      <div style={{ display: "grid", gridTemplateColumns: "32px 1fr 44px 60px 52px", gap: 6, alignItems: "start" }}>
+                        <div onClick={() => toggleCheck(ex.id)}
+                          style={{ width: 22, height: 22, border: `2px solid ${checked[ex.id] ? "#e02020" : "#ddd"}`, borderRadius: 6, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", background: checked[ex.id] ? "#e02020" : "#fff", flexShrink: 0, marginTop: 1, transition: "all 0.15s" }}>
+                          {checked[ex.id] && <span style={{ color: "#fff", fontSize: 13, fontWeight: 900 }}>✓</span>}
+                        </div>
+                        <div>
+                          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                            <span style={{ fontSize: 11, fontWeight: 800, color: "#ddd" }}>{String(i + 1).padStart(2, "0")}</span>
+                            <span style={{ fontSize: 13, fontWeight: 700, color: "#1a1a1a" }}>{ex.name}</span>
+                            <span className="tag" style={{ background: "#f3f3f3", color: "#999" }}>{ex.category}</span>
+                          </div>
+                          <div style={{ fontSize: 11, color: "#e02020", marginTop: 4, fontWeight: 600 }}>🏆 {ex.hyroxRelevance}</div>
+                          <div style={{ fontSize: 11, color: "#bbb", marginTop: 2, fontWeight: 500, fontStyle: "italic" }}>↳ {ex.cue}</div>
+                        </div>
+                        <div style={{ textAlign: "center", fontSize: 18, fontWeight: 900, color: "#1a1a1a" }}>{ex.sets}</div>
+                        <div style={{ textAlign: "center", fontSize: 12, fontWeight: 600, color: "#555" }}>{ex.reps}</div>
+                        <div style={{ textAlign: "center", fontSize: 12, fontWeight: 500, color: "#aaa" }}>{ex.rest}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Regenerate */}
+                <div style={{ textAlign: "center", marginTop: 18 }}>
+                  <button onClick={generate}
+                    style={{ background: "#fff", border: "2px solid #e8e8e8", color: "#999", padding: "10px 28px", borderRadius: 8, fontFamily: "inherit", fontSize: 11, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", cursor: "pointer", transition: "all 0.15s" }}
+                    onMouseEnter={e => { e.currentTarget.style.borderColor="#e02020"; e.currentTarget.style.color="#e02020"; }}
+                    onMouseLeave={e => { e.currentTarget.style.borderColor="#e8e8e8"; e.currentTarget.style.color="#999"; }}>
+                    ↻ Nieuwe variatie
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Footer */}
+          <div style={{ borderTop: "1px solid #ebebeb", background: "#fff", padding: "14px 24px", textAlign: "center", marginTop: 20 }}>
+            <div style={{ fontSize: 11, fontWeight: 600, color: "#ccc", letterSpacing: "0.08em" }}>
+              WITHOUT LIMITS · Wijk bij Duurstede · Official Hyrox Gym Partner
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>

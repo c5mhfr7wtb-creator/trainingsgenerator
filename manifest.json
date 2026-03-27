@@ -1,0 +1,17 @@
+{
+  "name": "Hyrox Krachttraining",
+  "short_name": "Hyrox Trainer",
+  "description": "Genereer jouw persoonlijke Hyrox krachttraining – Without Limits",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f5f5f5",
+  "theme_color": "#e02020",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    }
+  ]
+}
